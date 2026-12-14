@@ -1,7 +1,7 @@
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('PDF Packet')
-    .addItem('Regenerate Bound PDF', 'regenerateBoundPdf')
+    .createMenu('SOP Tools')
+    .addItem('Publish SOPs', 'regenerateBoundPdf')
     .addToUi();
 }
 
@@ -11,7 +11,7 @@ async function regenerateBoundPdf() {
   const rows = sheet.getDataRange().getValues();
   const token = ScriptApp.getOAuthToken();
   const tocEntries = [];
-  let currentPage = 1; // TOC is not page 1, policy is page 1
+  let currentPage = 1; 
 
   // Read Master PDF URL or ID from cell G1
   const masterPdfInput = sheet.getRange('G1').getValue();
@@ -22,10 +22,9 @@ async function regenerateBoundPdf() {
     const tocBlobs = [];
 
     // Collect each checked Google Doc as a PDF Blob
-    // for (let i = 1; i < rows.length; i++) {
-    for (let i = 1; i < 4; i++) {
+    for (let i = 1; i < rows.length; i++) {
       const include = rows[i][0];
-      const title = rows[i][1] || 'Missing Title: Please Set Column B'; // better error msg
+      const title = rows[i][1] || 'Missing Title'; // better error msg
       const docUrl = rows[i][2];
 
       if (include === true) {
@@ -73,22 +72,23 @@ async function regenerateBoundPdf() {
     // Options for x: 'left', 'center', or 'right' | y: distance in points from bottom edge
     const numberedBodyBlob = await PDFApp.setPDFBlob(bodyBlob).addPageNumbers({ size: 10, x: 'center', y: 18 });
 
-
+    // For now, static title page 
+    const titlePageId = extractFileId(sheet.getRange('G4').getValue());
+    const titlePageBlob = DriveApp.getFileById(titlePageId).getAs('application/pdf');
     // Build the Table of Contents page as a PDF Blob and put it first
     const tocBlob = createTocBlob(tocEntries).getAs('application/pdf');
-    const mergedBlob = await PDFApp.mergePDFs([tocBlob,numberedBodyBlob]);
+    const mergedBlob = await PDFApp.mergePDFs([titlePageBlob,tocBlob,numberedBodyBlob]);
     mergedBlob.setName('Bound_Packet.pdf');
 
     // Overwrite the existing Master PDF in your Shared Drive
     Drive.Files.update({}, masterPdfId, mergedBlob, { supportsAllDrives: true });
 
-    sheet.getRange('E1').setValue('Last generated: ' + new Date().toLocaleString());
+    sheet.getRange('G2').setValue('Last generated: ' + new Date().toLocaleString());
     ui.alert('Done!', `Bound PDF updated with ${docBlobs.length} documents.`, ui.ButtonSet.OK);
     console.log("we got to the end");
 
   } catch (err) {
-    // ui.alert('Error', err.message, ui.ButtonSet.OK);
-    console.log("we're in the catch");
+    ui.alert('Error', err.message, ui.ButtonSet.OK);
     console.log(err.message);
   }
 }
